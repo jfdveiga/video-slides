@@ -5,8 +5,7 @@ videos/projects/*
 !videos/projects/demo/
 !videos/projects/_shared/
 
-# Footage y escenas reales dentro de demo (no se versionan)
-videos/projects/demo/assets/*.mp4
+# Escenas fuente privadas del demo (los clips MP4 del demo sí se versionan)
 videos/projects/demo/assets/publicacion-*.html
 
 # Capturas de trabajo y assets compartidos

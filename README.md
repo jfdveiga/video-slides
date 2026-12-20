@@ -30,13 +30,15 @@ pnpm exec playwright install chromium   # provee Chromium para timecut
 pnpm video build demo          # → videos/projects/demo/output/final.mp4
 
 # Capturar una sola escena HTML a MP4
-pnpm video render videos/projects/demo/assets/publicacion-8.html [salida.mp4]
+pnpm video render videos/projects/demo/cards/c1-clasico.html [salida.mp4]
 ```
 
-Las escenas HTML privadas del demo (`assets/publicacion-*.html`), los clips de entrada (`assets/*.mp4`) y el vídeo final (`output/`) **no se versionan**: quedan solo en local. Para rehacer el demo desde cero en local:
+El demo compila tal cual: las cards, las escenas comunes y los clips de entrada (`assets/*.mp4`) se versionan.
+Las escenas HTML fuente de esos clips (`assets/publicacion-*.html`), el logo y el vídeo final (`output/`) quedan solo en local.
+Para regenerar los clips con esas escenas fuente (solo en local):
 
 ```bash
-# 1) Clips de entrada (a partir de los HTML fuente en assets/, solo locales)
+# 1) Clips de entrada (HTML fuente local)
 pnpm video render videos/projects/demo/assets/publicacion-8.html
 pnpm video render videos/projects/demo/assets/publicacion-10.html
 pnpm video render videos/projects/demo/assets/publicacion-11.html
