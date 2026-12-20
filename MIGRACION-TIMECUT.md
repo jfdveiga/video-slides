@@ -132,7 +132,7 @@ pnpm install
 pnpm exec playwright install chromium          # Chromium para timecut
 
 # Capturar una escena HTML
-pnpm video render videos/projects/demo/assets/publicacion-8.html
+pnpm video render videos/projects/demo/cards/c1-clasico.html
 
 # Construir un proyecto
 pnpm video build demo

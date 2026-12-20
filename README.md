@@ -159,7 +159,7 @@ document.addEventListener('click', () => { if (started) return; started = true; 
 1. `pnpm video build <proyecto>` lee y valida `video.json` y la existencia de las escenas.
 2. Por escena, en orden:
    - **HTML** → [`timecut`](tooling/lib/timecut.mjs:1): copia temporal con auto-click, captura frame a frame a `fps`, y normaliza (resolución + audio silencioso) para concatenar.
-   - **Vídeo** → [`normalizeClip`](tooling/lib/ffmpeg.mjs:68): `from/to`, `fit`, `zoom` (`zoompan`), `speed` (`setpts/atempo`).
+   - **Vídeo** → [`normalizeClip`](tooling/lib/ffmpeg.mjs:148): `from/to`, `fit`, `zoom` (`zoompan`), `speed` (`setpts/atempo`).
 3. Concatena (con `xfade` si hay transiciones) → `output/final.mp4`.
 4. Limpia los intermedios.
 
