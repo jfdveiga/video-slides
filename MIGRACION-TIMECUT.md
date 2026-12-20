@@ -99,7 +99,7 @@ Conclusión: el problema **no eran las CSS en sí**, sino que el *tiempo virtual
 - **Resolución exacta**: viewport `width×height` (608×1080), `yuv420p`.
 - **Menos sensible a la carga**: el stepping no depende de grabar en vivo (tarda lo que tarde, pero no “graba” la pantalla).
 - **Tamaño menor** (misma calidad percibida, mejor nitidez):
-  - `publicacion-8.mp4`: ~285 KB (recordVideo) → **~104 KB** (timecut).
+  - `publicacion-8.mp4`: ~274 KB (recordVideo) → **~116 KB** (timecut), ≈58 % menos.
   - `publicacion-11.mp4`: ~1,19 MB (determinista antiguo) → **~0,98 MB** (timecut).
 - **Se mantienen las features**: recorte `from/to`, `fit` (`contain`/`cover`), `zoom` Ken Burns, `speed`, y transiciones `xfade`.
 
