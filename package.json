@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Genera videos 9:16 desde proyectos de escenas HTML con Playwright + FFmpeg",
+  "description": "Genera videos 9:16 desde proyectos de escenas HTML (timecut + Chromium) y clips normalizados con FFmpeg",
   "scripts": {
     "video": "node video.mjs"
   },

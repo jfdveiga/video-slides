@@ -121,12 +121,13 @@ for (let i = 0; i < total; i++) {
       process.exit(1);
     }
   } else if (isVideoFile(scenePath)) {
-    const opts = { width: project.width, height: project.height, fps: project.fps, fit: scene.fit, zoom: scene.zoom, from: scene.from, to: scene.to, speed: scene.speed };
+    const opts = { width: project.width, height: project.height, fps: project.fps, fit: scene.fit, zoom: scene.zoom, from: scene.from, to: scene.to, speed: scene.speed, overlay: scene.overlay };
     const desc = [
       `fit=${scene.fit}`,
       scene.from != null || scene.to != null ? `recorte ${scene.from ?? 0}→${scene.to ?? 'fin'}s` : '',
       scene.zoom ? `zoom ${scene.zoom.from}→${scene.zoom.to}` : '',
-      scene.speed !== 1 ? `speed ${scene.speed}x` : ''
+      scene.speed !== 1 ? `speed ${scene.speed}x` : '',
+      scene.overlay ? `overlay "${scene.overlay.text}" ${scene.overlay.position}` : ''
     ].filter(Boolean).join(', ');
     console.log(`  [${i + 1}/${total}] ${name} → normalizando vídeo...`);
     normalizeClip(FFMPEG, FFPROBE, scenePath, clipPath, opts);

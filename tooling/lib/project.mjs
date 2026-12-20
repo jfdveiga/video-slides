@@ -13,6 +13,38 @@ const TRANSITION_TYPES = new Set([
   'distance', 'hblur', 'zoomin'
 ]);
 
+const OVERLAY_POSITIONS = new Set([
+  'top-left', 'top-center', 'top-right',
+  'center-left', 'center', 'center-center', 'center-right',
+  'bottom-left', 'bottom-center', 'bottom-right',
+  'top', 'bottom', 'left', 'right'
+]);
+
+// Valida y normaliza el bloque opcional "overlay" de una escena de vídeo.
+function parseOverlay(o, i) {
+  if (o == null) return null;
+  if (typeof o !== 'object' || typeof o.text !== 'string' || o.text.trim() === '') {
+    throw new Error(`❌ escena ${i}: "overlay" requiere { text } (string no vacío)`);
+  }
+  const position = String(o.position || 'bottom-center').toLowerCase();
+  if (!OVERLAY_POSITIONS.has(position)) {
+    throw new Error(`❌ escena ${i}: overlay.position inválido "${position}" (top|center|bottom [+ left|center|right])`);
+  }
+  const padding = o.padding == null ? 40 : o.padding;
+  if (typeof padding !== 'number' || padding < 0) throw new Error(`❌ escena ${i}: overlay.padding debe ser número ≥ 0`);
+  const fontSize = o.fontSize == null ? 30 : o.fontSize;
+  if (typeof fontSize !== 'number' || fontSize <= 0) throw new Error(`❌ escena ${i}: overlay.fontSize debe ser número > 0`);
+  return {
+    text: o.text,
+    position,
+    padding,
+    fontSize,
+    color: o.color || 'white',
+    box: o.box !== false,
+    boxColor: o.boxColor || 'black@0.45'
+  };
+}
+
 export const DEFAULTS = { fps: 30, width: 608, height: 1080 };
 
 export function isVideoFile(p) {
@@ -26,7 +58,7 @@ export function isHtmlFile(p) {
 // Normaliza cada escena: string → { src, fit, zoom, from, to, speed, render }.
 export function normalizeScenes(scenes) {
   return scenes.map((s, i) => {
-    if (typeof s === 'string') return { src: s, fit: 'contain', zoom: null, from: null, to: null, speed: 1, render: 'auto' };
+    if (typeof s === 'string') return { src: s, fit: 'contain', zoom: null, from: null, to: null, speed: 1, render: 'auto', overlay: null };
     if (s && typeof s === 'object' && typeof s.src === 'string') {
       const fit = s.fit || 'contain';
       if (!FIT_OPTIONS.has(fit)) throw new Error(`❌ escena ${i}: fit inválido "${fit}" (contain|cover)`);
@@ -45,9 +77,10 @@ export function normalizeScenes(scenes) {
       if (s.speed != null) { if (typeof s.speed !== 'number' || s.speed < 0.5 || s.speed > 2) throw new Error(`❌ escena ${i}: "speed" debe ser número entre 0.5 y 2`); speed = s.speed; }
       const render = s.render || 'auto';
       if (!RENDER_MODES.has(render)) throw new Error(`❌ escena ${i}: "render" inválido "${render}" (${[...RENDER_MODES].join('|')})`);
-      return { src: s.src, fit, zoom, from, to, speed, render };
+      const overlay = parseOverlay(s.overlay, i);
+      return { src: s.src, fit, zoom, from, to, speed, render, overlay };
     }
-    throw new Error(`❌ escena ${i}: debe ser string o { src, fit?, zoom?, from?, to?, speed?, render? }`);
+    throw new Error(`❌ escena ${i}: debe ser string o { src, fit?, zoom?, from?, to?, speed?, render?, overlay? }`);
   });
 }
 

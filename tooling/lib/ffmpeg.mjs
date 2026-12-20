@@ -1,6 +1,18 @@
 import { execSync, execFileSync } from 'child_process';
-import { writeFileSync, rmSync } from 'fs';
-import { join } from 'path';
+import { writeFileSync, rmSync, existsSync, readdirSync } from 'fs';
+import { join, dirname, relative } from 'path';
+import { fileURLToPath } from 'url';
+
+// Raíz del repo (tooling/lib/ffmpeg.mjs → ../../).
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// Posiciones válidas de overlay → [vertical, horizontal].
+const OVERLAY_POSITIONS = {
+  'top-left': ['top', 'left'], 'top-center': ['top', 'center'], 'top-right': ['top', 'right'],
+  'center-left': ['center', 'left'], 'center': ['center', 'center'], 'center-center': ['center', 'center'], 'center-right': ['center', 'right'],
+  'bottom-left': ['bottom', 'left'], 'bottom-center': ['bottom', 'center'], 'bottom-right': ['bottom', 'right'],
+  'top': ['top', 'center'], 'bottom': ['bottom', 'center'], 'left': ['center', 'left'], 'right': ['center', 'right']
+};
 
 // ── Detección de FFmpeg (reutiliza el enfoque de record.mjs) ──
 export function findFFmpeg() {
@@ -51,23 +63,89 @@ export function probeDurationMs(ffprobe, input) {
   }
 }
 
-// Construye el filtro de vídeo según fit (contain|cover), zoom (Ken Burns) y speed.
-function buildVf({ width, height, fps, fit, zoom, frames, speed }) {
+// Convierte una ruta a una válida dentro del filtergraph de ffmpeg. El ':' de la
+// unidad Windows (C:) rompe el parseo de drawtext, así que se usa una ruta relativa
+// al cwd; si cae en otra unidad (p. ej. una fuente del sistema) devuelve null.
+function toFilterPath(p) {
+  let rel = p;
+  try { rel = relative(process.cwd(), p) || p; } catch {}
+  if (/^[A-Za-z]:/.test(rel)) return null;
+  return rel.replace(/\\/g, '/');
+}
+
+let _fontCache;
+// Localiza una fuente TTF/OTF para drawtext: env OVERLAY_FONT > fuente embebida en
+// videos/assets/fonts > fuentes del sistema (Win/Linux/macOS). Cachea el resultado.
+export function findFont() {
+  if (_fontCache !== undefined) return _fontCache;
+  const candidates = [];
+  if (process.env.OVERLAY_FONT) candidates.push(process.env.OVERLAY_FONT);
+  try {
+    const dir = join(ROOT, 'videos', 'assets', 'fonts');
+    if (existsSync(dir)) {
+      for (const f of readdirSync(dir)) {
+        if (/\.(ttf|otf|ttc)$/i.test(f)) candidates.push(join(dir, f));
+      }
+    }
+  } catch {}
+  candidates.push(
+    'C:\\Windows\\Fonts\\arialbd.ttf',
+    'C:\\Windows\\Fonts\\segoeuib.ttf',
+    'C:\\Windows\\Fonts\\arial.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/Library/Fonts/Arial Bold.ttf',
+    '/System/Library/Fonts/Supplemental/Arial Bold.ttf'
+  );
+  for (const p of candidates) {
+    try { if (p && existsSync(p)) { _fontCache = p; return p; } } catch {}
+  }
+  _fontCache = null;
+  return null;
+}
+
+// Construye el filtro drawtext del overlay (texto leído de un fichero para evitar
+// escapados frágiles). Posición configurable (V×H) + padding desde el borde.
+export function buildOverlayFilter(overlay, textFile, fontFile) {
+  const [v, h] = OVERLAY_POSITIONS[String(overlay.position || 'bottom-center').toLowerCase()] || OVERLAY_POSITIONS['bottom-center'];
+  const pad = overlay.padding ?? 40;
+  const size = overlay.fontSize ?? 30;
+  const color = overlay.color || 'white';
+  const box = overlay.box !== false;
+  const boxColor = overlay.boxColor || 'black@0.45';
+  const x = h === 'left' ? `${pad}` : h === 'right' ? `w-text_w-${pad}` : `(w-text_w)/2`;
+  const y = v === 'top' ? `${pad}` : v === 'bottom' ? `h-text_h-${pad}` : `(h-text_h)/2`;
+  // Si la fuente está en otra unidad no se puede referenciar en el filtergraph:
+  // se omite fontfile y drawtext usa la fuente por defecto de fontconfig.
+  const fontPath = fontFile ? toFilterPath(fontFile) : null;
+  const font = fontPath ? `fontfile=${fontPath}:` : '';
+  const boxOpt = box ? `:box=1:boxcolor=${boxColor}:boxborderw=14` : '';
+  return `drawtext=${font}textfile=${toFilterPath(textFile)}:fontcolor=${color}:fontsize=${size}:x=${x}:y=${y}${boxOpt}`;
+}
+
+// Construye el filtro de vídeo según fit (contain|cover), zoom (Ken Burns), speed y overlay.
+function buildVf({ width, height, fps, fit, zoom, frames, speed, overlayFilter }) {
   const pre = speed && speed !== 1 ? `setpts=PTS/${speed},` : '';
   const fitVf = fit === 'cover'
     ? `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`
     : `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2`;
-  if (!zoom) return `${pre}${fitVf},fps=${fps},format=yuv420p`;
-  const { from, to } = zoom;
-  const z = `'${from}+(${to}-${from})*on/${frames}'`;
-  return `${pre}${fitVf},zoompan=z=${z}:d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${width}x${height}:fps=${fps},format=yuv420p`;
+  let core;
+  if (!zoom) {
+    core = `${pre}${fitVf},fps=${fps},format=yuv420p`;
+  } else {
+    const { from, to } = zoom;
+    const z = `'${from}+(${to}-${from})*on/${frames}'`;
+    core = `${pre}${fitVf},zoompan=z=${z}:d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${width}x${height}:fps=${fps},format=yuv420p`;
+  }
+  return overlayFilter ? `${core},${overlayFilter}` : core;
 }
 
 // ── Normalización de un clip de vídeo existente ──
 // Salida: libx264, yuv420p, fps fijo, resolución exacta (pad o crop), audio AAC 48kHz estéreo.
 // fit: 'contain' (letterbox) | 'cover' (crop centrado). zoom: { from, to } → Ken Burns.
 // from/to (segundos) → recorta el clip. speed → cámara lenta/acelerada (0.5–2).
-export function normalizeClip(ffmpeg, ffprobe, input, output, { width, height, fps, fit = 'contain', zoom = null, from = null, to = null, speed = 1 }) {
+// overlay: { text, position, padding, fontSize?, color?, box?, boxColor? } → drawtext.
+export function normalizeClip(ffmpeg, ffprobe, input, output, { width, height, fps, fit = 'contain', zoom = null, from = null, to = null, speed = 1, overlay = null }) {
   const needsProbe = zoom || from != null || to != null;
   const srcMs = needsProbe ? probeDurationMs(ffprobe, input) : null;
   if (needsProbe && !srcMs) throw new Error(`❌ from/to/zoom requieren ffprobe para medir duración de ${input}`);
@@ -76,7 +154,17 @@ export function normalizeClip(ffmpeg, ffprobe, input, output, { width, height, f
   const trimEnd = to != null ? to : (srcMs != null ? srcMs / 1000 : null);
   const trimmedSec = (srcMs != null && trimEnd != null) ? Math.max(0, trimEnd - trimStart) : null;
   const frames = zoom ? Math.max(1, Math.round((trimmedSec / (speed || 1)) * fps)) : 0;
-  const vf = buildVf({ width, height, fps, fit, zoom, frames, speed });
+
+  // Overlay de texto: se escribe el texto en un fichero temporal (evita escapados).
+  let overlayFilter = null;
+  let overlayTextFile = null;
+  if (overlay && typeof overlay.text === 'string' && overlay.text.length > 0) {
+    overlayTextFile = `${output}.overlay.txt`;
+    writeFileSync(overlayTextFile, overlay.text, 'utf8');
+    overlayFilter = buildOverlayFilter(overlay, overlayTextFile, findFont());
+  }
+
+  const vf = buildVf({ width, height, fps, fit, zoom, frames, speed, overlayFilter });
 
   // -ss/-t como opciones de INPUT: recortan limpiamente la lectura del clip.
   const base = ['-y'];
@@ -97,7 +185,11 @@ export function normalizeClip(ffmpeg, ffprobe, input, output, { width, height, f
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
     output
   ];
-  runFFmpeg(ffmpeg, args);
+  try {
+    runFFmpeg(ffmpeg, args);
+  } finally {
+    if (overlayTextFile) { try { rmSync(overlayTextFile, { force: true }); } catch {} }
+  }
 }
 
 // ── Frames PNG → MP4 normalizado (escenas HTML) ──

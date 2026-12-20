@@ -1,7 +1,24 @@
 node_modules
 
+# Solo tooling + proyecto demo; resto de proyectos fuera del repo
+videos/projects/*
+!videos/projects/demo/
+!videos/projects/_shared/
+
+# Footage y escenas reales dentro de demo (no se versionan)
+videos/projects/demo/assets/*.mp4
+videos/projects/demo/assets/publicacion-*.html
+
+# Capturas de trabajo y assets compartidos
+.review/
+videos/assets/logo.png
+
 # Salidas generadas (cualquier carpeta output/, incluida la raíz de pruebas)
 output/
+
+# Planes de desarrollo
+plans/
+
 
 # Intermedios de captura/build
 videos/**/.build/

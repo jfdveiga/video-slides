@@ -33,10 +33,10 @@ pnpm video build demo          # → videos/projects/demo/output/final.mp4
 pnpm video render videos/projects/demo/assets/publicacion-8.html [salida.mp4]
 ```
 
-Los clips de entrada (`assets/*.mp4`) y el vídeo final (`output/`) **no se versionan**: se generan. Para rehacerlos desde cero:
+Las escenas HTML privadas del demo (`assets/publicacion-*.html`), los clips de entrada (`assets/*.mp4`) y el vídeo final (`output/`) **no se versionan**: quedan solo en local. Para rehacer el demo desde cero en local:
 
 ```bash
-# 1) Clips de entrada (a partir de los HTML fuente en assets/)
+# 1) Clips de entrada (a partir de los HTML fuente en assets/, solo locales)
 pnpm video render videos/projects/demo/assets/publicacion-8.html
 pnpm video render videos/projects/demo/assets/publicacion-10.html
 pnpm video render videos/projects/demo/assets/publicacion-11.html
@@ -55,7 +55,7 @@ video-slides/
 │   ├── timecut.mjs           # captura HTML → MP4 (timecut + Chromium + ffmpeg)
 │   └── ffmpeg.mjs            # normalizar (recorte/fit/zoom/speed), concat, xfade
 └── videos/
-    ├── assets/            # recursos compartidos (logo.png...)
+    ├── assets/            # fuentes y recursos compartidos (logo.png local)
     ├── common/            # escenas reutilizables (intro.html, outro.html, ending.html)
     └── projects/
         └── <proyecto>/
@@ -105,6 +105,26 @@ String (ruta) u objeto:
 | `zoom` | `{ from, to }` | Ken Burns (factor de zoom). Solo vídeo. Requiere `ffprobe`. |
 | `from` / `to` | number (s) | Recorta el clip de vídeo. |
 | `speed` | number (0.5–2) | Cámara lenta/acelerada. Solo vídeo. |
+| `overlay` | objeto | Etiqueta de texto (watermark) sobre el clip. Solo vídeo. Ver abajo. |
+
+### Overlay de texto
+
+Estampa texto sobre un clip (efecto, watermark...) con posición configurable:
+
+```jsonc
+"overlay": {
+  "text": "zoom Ken Burns",        // obligatorio
+  "position": "bottom-right",      // top|center|bottom × left|center|right (default "bottom-center")
+  "padding": 48,                   // px desde el borde (default 40)
+  "fontSize": 30,                  // default 30
+  "color": "white",                // default "white"
+  "box": true,                     // fondo semitransparente (default true)
+  "boxColor": "black@0.45"         // default "black@0.45"
+}
+```
+
+Implementado con `drawtext` de ffmpeg. Fuente: env `OVERLAY_FONT` o `videos/assets/fonts/*.ttf`;
+si no, la fuente por defecto de fontconfig.
 
 ### Transiciones
 
