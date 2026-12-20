@@ -93,7 +93,7 @@ Conclusión: el problema **no eran las CSS en sí**, sino que el *tiempo virtual
 
 - **Fidelidad de animación**: `transition` y `@keyframes` correctos (p8 en cascada, p11 escenas on‑time).
 - **fps exactos**: se captura a 30 fps (`totalFrames = duración × fps`).
-- **Nitidez**: PNG sin pérdida + **una sola codificación** (PNG→h264) frente a WebM→h264.
+- **Nitidez**: captura en PNG sin pérdida; se elimina el WebM intermedio de `recordVideo`.
 - **Sin offset inicial**: se captura desde el arranque de la timeline (no graba la precarga).
 - **Reproducible**: `-u <seed>` (PRNG determinista).
 - **Resolución exacta**: viewport `width×height` (608×1080), `yuv420p`.
